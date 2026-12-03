@@ -7,3 +7,6 @@
 *.lib
 *.pdb
 *.ilk
+/build
+._imgui.ini
+._build
