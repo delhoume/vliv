@@ -1,13 +1,13 @@
 #include "image.hpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
 #ifdef _WIN32
 #include <windows.h>
-#include <filesystem>
 #else
 #include <dlfcn.h>
 #endif
@@ -107,6 +107,34 @@ void Plugins::load(const std::string& path) {
         !api->level_size || !api->read_region)
         throw std::runtime_error("Invalid or incompatible plugin: " + path);
     impl_->libraries.push_back(std::move(library));
+}
+
+std::vector<std::string> Plugins::load_directory(const std::string& path) {
+    std::vector<std::string> errors;
+    auto directory = std::filesystem::u8path(path);
+    if (!std::filesystem::exists(directory))
+        return errors;
+    for (const auto& entry : std::filesystem::directory_iterator(directory)) {
+        auto filename = entry.path().filename().u8string();
+        if (filename.rfind("._", 0) == 0)
+            continue;
+        auto extension = entry.path().extension().string();
+#ifdef _WIN32
+        bool library = extension == ".dll";
+#elif defined(__APPLE__)
+        bool library = extension == ".so" || extension == ".dylib";
+#else
+        bool library = extension == ".so";
+#endif
+        if (entry.is_regular_file() && library) {
+            try {
+                load(entry.path().u8string());
+            } catch (const std::exception& e) {
+                errors.emplace_back(e.what());
+            }
+        }
+    }
+    return errors;
 }
 
 std::unique_ptr<Image> Plugins::open(const std::string& path) const {

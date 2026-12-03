@@ -141,6 +141,28 @@ int main(int argc, char **argv) {
 
         auto debug = dir / "vliv-test.vld";
         { std::ofstream out(debug); require(out.good(), "Cannot create plugin fixture"); }
+        auto plugin_dir = dir / "vliv-plugin-scan-test";
+        require(std::filesystem::create_directory(plugin_dir), "Plugin fixture directory already exists");
+        struct PluginCleanup {
+            std::filesystem::path path;
+            ~PluginCleanup() { std::error_code ec; std::filesystem::remove_all(path, ec); }
+        } plugin_cleanup{plugin_dir};
+        auto plugin_path = std::filesystem::u8path(argv[1]);
+        std::filesystem::copy_file(plugin_path, plugin_dir / plugin_path.filename());
+        { std::ofstream out(plugin_dir / ("._" + plugin_path.filename().u8string()));
+          out << "AppleDouble metadata"; require(out.good(), "Cannot create metadata fixture"); }
+        auto bad_plugin = plugin_dir / ("broken" + plugin_path.extension().u8string());
+        { std::ofstream out(bad_plugin); out << "invalid plugin";
+          require(out.good(), "Cannot create invalid plugin fixture"); }
+        {
+            Plugins scanned;
+            auto errors = scanned.load_directory(plugin_dir.u8string());
+            require(errors.size() == 1 && errors[0].find("broken") != std::string::npos,
+                    "Plugin scan did not ignore metadata or report invalid plugin");
+            auto scanned_image = scanned.open(debug.u8string());
+            require(scanned_image && scanned_image->levels().size() == 9,
+                    "Valid debug plugin was not loaded");
+        }
         {
             Plugins plugins;
             plugins.load(argv[1]);

@@ -28,6 +28,7 @@ public:
     Plugins(const Plugins&) = delete;
     Plugins& operator=(const Plugins&) = delete;
     void load(const std::string& path);
+    std::vector<std::string> load_directory(const std::string& path);
     std::unique_ptr<Image> open(const std::string& path) const;
 private:
     struct Impl;

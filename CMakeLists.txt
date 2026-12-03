@@ -52,7 +52,7 @@ add_library(vliv_imgui STATIC
 target_include_directories(vliv_imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(vliv_imgui PUBLIC glfw OpenGL::GL)
 
-add_library(vliv_image STATIC portable/image.cpp portable/avi.cpp portable/deepzoom.cpp portable/http.cpp portable/khufu.cpp portable/plugins.cpp)
+add_library(vliv_image STATIC portable/image.cpp portable/avi.cpp portable/deepzoom.cpp portable/http.cpp portable/khufu.cpp portable/plugins.cpp portable/tile_budget.cpp portable/viewer_status.cpp portable/overview.cpp)
 target_include_directories(vliv_image PUBLIC portable)
 target_link_libraries(vliv_image PUBLIC PkgConfig::VIPS PkgConfig::FFMPEG PkgConfig::DEEPZOOM ${CMAKE_DL_LIBS}
   PRIVATE nlohmann_json::nlohmann_json)
@@ -69,6 +69,12 @@ set_target_properties(vliv_debug_plugin PROPERTIES
 
 include(CTest)
 if(BUILD_TESTING)
+  add_executable(vliv_overview_test portable/overview_test.cpp)
+  target_link_libraries(vliv_overview_test PRIVATE vliv_image)
+  add_test(NAME portable-overview COMMAND vliv_overview_test)
+  add_executable(vliv_tile_test portable/tile_budget_test.cpp)
+  target_link_libraries(vliv_tile_test PRIVATE vliv_image)
+  add_test(NAME portable-tile-budget COMMAND vliv_tile_test)
   add_executable(vliv_image_test portable/image_test.cpp)
   target_link_libraries(vliv_image_test PRIVATE vliv_image)
   add_test(NAME portable-image

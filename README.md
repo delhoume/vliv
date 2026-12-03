@@ -20,15 +20,24 @@ The installer for released version contains all compiled plugins.
 The new Dear ImGui/GLFW viewer builds separately from the original Windows
 application. It uses libvips to read image regions and recognizes pyramidal
 TIFFs using either sub-IFDs or reduced top-level IFDs. It selects a pyramid
-level based on zoom and keeps only visible 256-pixel textures. Formats and
+level based on zoom and keeps only visible 1024-pixel textures. Formats and
 decoding behavior depend on the installed libvips loaders: in particular,
 non-tiled/non-pyramidal formats may require much more memory or decoding work.
-Zoom in if a view would require more than 256 tiles.
+The texture budget is recalculated as half the sum of estimated available
+system RAM and existing tile allocations. Smaller edge tiles are counted at their actual
+size. If not all visible tiles fit, a stable pseudo-random selection is shown
+and the displayed and total counts are reported. Zoom in or use a pyramidal
+image to see the whole view. GPU memory is not reliably measurable across
+platforms; allocation failures stop further loading for that view and are
+reported. Decoder and driver memory may exceed the texture estimate.
 
 JPEG, PNG, TIFF, BMP, PPM, WebP, QOI, JPEG 2000, EXR, PSD, and Canon CRW/CR2
 are supported when the corresponding libvips loaders are installed. BMP and
 PSD typically require libvips's ImageMagick loader; CRW/CR2 require its LibRaw
-loader. JPEG XR (`.wdp`/`.hdp`) is not supported. AVI video is presented as a
+loader. ImageMagick's disk-backed pixel cache is disabled; its memory cache
+remains enabled, so images that exceed available cache memory may fail to open.
+This does not disable libvips caching or temporary files from other libraries.
+JPEG XR (`.wdp`/`.hdp`) is not supported. AVI video is presented as a
 contact sheet of frames, as in the original AVI plugin. Opening an AVI scans
 the video to count frames, and random frame access can require decoding earlier
 frames again.
@@ -102,13 +111,43 @@ window. The file selector shows all files so formats supplied by plugins remain
 selectable. Drag with the left mouse button to pan; use the
 wheel to zoom around the pointer and Fit to fit the image. Tile decoding is
 currently synchronous, so slow storage or decoders can temporarily block the UI.
+The status bar shows original image gigapixels, selected level and level count,
+level and original dimensions, and the visible viewport's integer position and
+size in current-level pixels.
+For multilevel images, a top-right overview uses the reduced level closest to
+one quarter of the window width and marks the visible viewport in red. The
+overview is built progressively from bounded image regions; its width is
+limited to one quarter of the window and its height to the viewing area.
+
+### macOS application bundle
+
+To package the viewer and its third-party dynamic libraries, build the optional
+bundle target on a native macOS filesystem:
+
+```sh
+cmake -S . -B build -DVLIV_MACOS_BUNDLE_OUTPUT_DIR="$HOME/vliv-macos"
+cmake --build build --target vliv-macos-bundle
+open "$HOME/vliv-macos/vliv-portable.app"
+```
+
+The bundle includes the linked libraries, installed libvips modules, and
+ImageMagick coder modules when present. macOS system libraries remain dynamic.
+Available formats still depend on the libvips build; external delegates and
+other optional runtime resources are not necessarily bundled. Portable Vliv
+plugins are still loaded separately from the current working directory.
+
+Packaging uses ad-hoc signing and requires a filesystem that supports macOS
+code signatures; some external drives cannot be used as the output directory.
+The app is not notarized or signed with a Developer ID. Redistribution may
+require complying with the licenses of the bundled libraries.
 
 ### Portable plugins
 
 At startup the viewer loads shared libraries from `plugins` in its current
 working directory (`.so` on Linux, `.so` or `.dylib` on macOS, `.dll` on
 Windows). Plugin load errors are displayed in the viewer. The build puts the
-sample debug plugin in `build/plugins`; create an empty file ending in `.vld`
+sample debug plugin in `build/plugins`; macOS `._` metadata files are ignored.
+Create an empty file ending in `.vld`
 and open it to view its procedurally generated tile pyramid.
 
 The C ABI is defined in [portable/plugin.h](portable/plugin.h), with a working
